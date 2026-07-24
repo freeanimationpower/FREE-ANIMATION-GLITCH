@@ -554,7 +554,7 @@
 <main>
   <div class="section-header">
     <h1 class="section-title">Free Animation Glitch</h1>
-    <p class="section-subtitle">16 modos de distorsion visual en tiempo real. Arrastra un video o usa tu camara.</p>
+    <p class="section-subtitle">37 modos de distorsion visual en tiempo real. Arrastra un video o usa tu camara.</p>
   </div>
 
   <div class="canvas-wrapper" id="canvas-wrapper">
@@ -584,12 +584,33 @@
         <option value="rgb_shift">RGB Shift — Glitch</option>
         <option value="pixel_sort">Pixel Sort — Datamosh</option>
         <option value="scanlines">Scanlines — CRT</option>
+        <option value="chromatic_fringe">Chromatic Fringe — Edge Shift</option>
+        <option value="pixel_stretch">Pixel Stretch — Horizontal</option>
+        <option value="wave_warp">Wave Warp — Ondulante</option>
+        <option value="block_shift">Block Shift — Brutal</option>
+        <option value="feedback">Feedback — Recursivo</option>
         <option value="triangulacion">Triangulacion — Mesh</option>
         <option value="voronoi">Voronoi — Celdas</option>
         <option value="caleidoscopio">Caleidoscopio — Mirror</option>
+        <option value="fisheye">Fisheye — Ojo de pez</option>
+        <option value="swirl">Swirl — Remolino</option>
+        <option value="ripple">Ripple — Ondas</option>
+        <option value="pixelate">Pixelate — Mosaico</option>
+        <option value="lenticular">Lenticular — Espejo</option>
         <option value="ascii_art">ASCII Art — Terminal</option>
         <option value="edge_detect">Edge Detection — Contornos</option>
+        <option value="emboss">Emboss — Relieve</option>
+        <option value="dot_matrix">Dot Matrix — Matricial</option>
         <option value="motion_trails">Motion Trails — Ghost</option>
+        <option value="motion_map">Motion Map — Trayectoria</option>
+        <option value="afterimage">Afterimage — Fantasmas</option>
+        <option value="time_slit">Time Slit — Temporal</option>
+        <option value="strobe_freeze">Strobe Freeze — Shutter</option>
+        <option value="heat_map">Heat Map — Termico</option>
+        <option value="posterize">Posterize — Pop Art</option>
+        <option value="solarize">Solarize — Invertido</option>
+        <option value="channel_delay">Channel Delay — RGB time</option>
+        <option value="displacement">Displacement — Derretir</option>
         <option value="flow_field">Flow Field — Corrientes</option>
         <option value="paint_drip">Paint Drip — Escurrimiento</option>
       </select>
@@ -1117,6 +1138,13 @@
     let voronoiSeeds = [];    // Voronoi
     let frameTimes = [];
     let displayFPS = 0;
+    let frameHistory = [];   // stores last 10 frames' pixel data
+    let feedbackBuffer = null; // p5.Graphics for Feedback
+    let blockShifts = [];    // Block Shift offsets
+    let blockShiftTimer = 0; // timer for Block Shift
+    let strobeFrozenPx = null; // frozen frame for Strobe Freeze
+    let strobeTimer = 0;    // Strobe Freeze cycle timer
+    let timeSlitHistory = []; // Time Slit column history
 
     /* ── Helpers ─────────────────────── */
     function getBright(x, y, src) {
@@ -1167,10 +1195,9 @@
       for (let y = 0; y < CANVAS_H; y += s) {
         for (let x = 0; x < CANVAS_W; x += s) {
           const idx = (y * CANVAS_W + x) * 4;
-          const r = px[idx], g = px[idx + 1], b = px[idx + 2];
-          const bright = (r + g + b) / 3;
+          const bright = (px[idx] + px[idx + 1] + px[idx + 2]) / 3;
           const sz = p.map(bright, 0, 255, maxSz, minSz);
-          p.fill(r, g, b);
+          p.fill(255);
           p.circle(x, y, p.max(sz, 0.5));
         }
       }
@@ -1496,6 +1523,404 @@
       p.noStroke();
     }
 
+    /* ── Motion / Time ───────────────── */
+    function renderMotionMap(px, step, minSz, maxSz) {
+      p.background(0, 2); const s = p.max(step, 2);
+      for (let y = 0; y < CANVAS_H; y += s) {
+        for (let x = 0; x < CANVAS_W; x += s) {
+          const idx = (y * CANVAS_W + x) * 4;
+          const r = px[idx], g = px[idx + 1], b = px[idx + 2];
+          const sz = p.map((r + g + b) / 3, 0, 255, maxSz, minSz);
+          p.fill(r, g, b, 220); p.noStroke();
+          p.circle(x, y, p.max(sz, 0.3));
+        }
+      }
+    }
+
+    function renderAfterimage(px, step, minSz, maxSz) {
+      p.background(0); const s = p.max(step, 2);
+      const layers = [{ o: 0, a: 240 }, { o: 2, a: 120 }, { o: 4, a: 70 }, { o: 6, a: 35 }];
+      for (const l of layers) {
+        const src = frameHistory[Math.max(0, frameHistory.length - 1 - l.o)] || px;
+        p.noStroke();
+        for (let y = 0; y < CANVAS_H; y += s) {
+          for (let x = 0; x < CANVAS_W; x += s) {
+            const idx = (y * CANVAS_W + x) * 4;
+            if (idx + 2 >= src.length) continue;
+            const sz = p.map((src[idx] + src[idx + 1] + src[idx + 2]) / 3, 0, 255, maxSz, minSz);
+            p.fill(src[idx], src[idx + 1], src[idx + 2], l.a);
+            p.circle(x + l.o * 2, y, p.max(sz, 0.3));
+          }
+        }
+      }
+    }
+
+    function renderTimeSlit(px, step, minSz, maxSz) {
+      const slitW = 4; const colX = p.floor(CANVAS_W * 0.3 + p.sin(p.frameCount * 0.02) * CANVAS_W * 0.2);
+      const strip = [];
+      for (let y = 0; y < CANVAS_H; y++) {
+        const idx = (y * CANVAS_W + p.constrain(colX, 0, CANVAS_W - 1)) * 4;
+        strip.push(px[idx] || 0, px[idx + 1] || 0, px[idx + 2] || 0);
+      }
+      timeSlitHistory.push(strip);
+      const maxCols = p.floor(CANVAS_W / slitW);
+      if (timeSlitHistory.length > maxCols) timeSlitHistory.shift();
+      p.background(0);
+      for (let i = 0; i < timeSlitHistory.length; i++) {
+        const col = timeSlitHistory[i]; const x = CANVAS_W - (i + 1) * slitW;
+        for (let y = 0; y < CANVAS_H; y++) {
+          const ci = y * 3; if (ci + 2 >= col.length) continue;
+          p.fill(col[ci], col[ci + 1], col[ci + 2]); p.noStroke();
+          p.rect(x, y, slitW, 1);
+        }
+      }
+    }
+
+    function renderStrobeFreeze(px, step, minSz, maxSz) {
+      const period = p.constrain(p.map(cfg.speed, 0.25, 2, 180, 60), 30, 240);
+      const holdTime = p.floor(period * 0.3);
+      strobeTimer++;
+      if (strobeTimer >= period) strobeTimer = 0;
+      const usePx = (strobeTimer < period - holdTime) ? px : (strobeFrozenPx || px);
+      if (strobeTimer === period - holdTime) {
+        strobeFrozenPx = new Uint8ClampedArray(px);
+      }
+      const s = p.max(step, 2);
+      p.background(0); p.noStroke();
+      for (let y = 0; y < CANVAS_H; y += s) {
+        for (let x = 0; x < CANVAS_W; x += s) {
+          const idx = (y * CANVAS_W + x) * 4;
+          const r = usePx[idx] || 0, g = usePx[idx + 1] || 0, b = usePx[idx + 2] || 0;
+          const sz = p.map((r + g + b) / 3, 0, 255, maxSz, minSz);
+          p.fill(r, g, b); p.circle(x, y, p.max(sz, 0.3));
+        }
+      }
+    }
+
+    /* ── Glitch / Digital ────────────── */
+    function renderChromaticFringe(px, step, minSz, maxSz) {
+      p.background(0); const s = p.max(step, 2);
+      for (let y = 1; y < CANVAS_H - 1; y += s) {
+        for (let x = 1; x < CANVAS_W - 1; x += s) {
+          const gx = -getBright(x - 1, y - 1, px) - 2 * getBright(x, y - 1, px) - getBright(x + 1, y - 1, px)
+            + getBright(x - 1, y + 1, px) + 2 * getBright(x, y + 1, px) + getBright(x + 1, y + 1, px);
+          const gy = -getBright(x - 1, y - 1, px) - 2 * getBright(x - 1, y, px) - getBright(x - 1, y + 1, px)
+            + getBright(x + 1, y - 1, px) + 2 * getBright(x + 1, y, px) + getBright(x + 1, y + 1, px);
+          const edge = p.sqrt(gx * gx + gy * gy) / 4;
+          const idx = (y * CANVAS_W + x) * 4;
+          const r = px[idx], g = px[idx + 1], b = px[idx + 2];
+          const shift = p.floor(p.constrain(edge / 30, 0, 8));
+          const ri = p.constrain(((y) * CANVAS_W + (x - shift)) * 4, 0, px.length - 4);
+          const bi = p.constrain(((y) * CANVAS_W + (x + shift)) * 4, 0, px.length - 4);
+          const bright = (r + g + b) / 3;
+          const sz = p.map(bright, 0, 255, maxSz, minSz);
+          p.noStroke();
+          p.fill(px[ri], g, px[bi + 2], 190);
+          p.circle(x, y, p.max(sz, 0.3));
+        }
+      }
+    }
+
+    function renderPixelStretch(px, step, minSz, maxSz) {
+      p.background(0); const s = p.max(step, 2);
+      for (let y = 0; y < CANVAS_H; y += s) {
+        for (let x = 0; x < CANVAS_W; x += s) {
+          const idx = (y * CANVAS_W + x) * 4;
+          const r = px[idx], g = px[idx + 1], b = px[idx + 2];
+          const bright = (r + g + b) / 3;
+          const stretch = p.floor(p.map(bright, 0, 255, s * 3, 0));
+          if (stretch > 0) {
+            p.fill(r, g, b, 180); p.noStroke();
+            p.rect(x, y, stretch, p.max(p.map(bright, 0, 255, maxSz * 0.5, minSz * 0.5), 0.2));
+          }
+        }
+      }
+    }
+
+    function renderWaveWarp(px, step, minSz, maxSz) {
+      p.background(0); const s = p.max(step, 2);
+      const amp = p.map(p.sin(p.frameCount * 0.03), -1, 1, 8, 25);
+      const freq = 0.015;
+      for (let y = 0; y < CANVAS_H; y += s) {
+        for (let x = 0; x < CANVAS_W; x += s) {
+          const wy = p.floor(y + p.sin(x * freq + p.frameCount * 0.08) * amp);
+          const vx = p.constrain(x, 0, CANVAS_W - 1);
+          const vy = p.constrain(wy, 0, CANVAS_H - 1);
+          const idx = (vy * CANVAS_W + vx) * 4;
+          const r = px[idx], g = px[idx + 1], b = px[idx + 2];
+          const sz = p.map((r + g + b) / 3, 0, 255, maxSz, minSz);
+          p.noStroke(); p.fill(r, g, b, 200);
+          p.circle(x, y, p.max(sz, 0.3));
+        }
+      }
+    }
+
+    function renderFeedback(px, step, minSz, maxSz) {
+      if (!feedbackBuffer) { feedbackBuffer = p.createGraphics(CANVAS_W, CANVAS_H); feedbackBuffer.pixelDensity(1); }
+      feedbackBuffer.push();
+      feedbackBuffer.translate(CANVAS_W / 2, CANVAS_H / 2);
+      feedbackBuffer.rotate(p.frameCount * 0.002);
+      feedbackBuffer.scale(0.95);
+      feedbackBuffer.translate(-CANVAS_W / 2, -CANVAS_H / 2);
+      feedbackBuffer.image(feedbackBuffer, 0, 0);
+      feedbackBuffer.pop();
+      feedbackBuffer.loadPixels();
+      const s = p.max(step, 2);
+      p.background(0); p.noStroke();
+      for (let y = 0; y < CANVAS_H; y += s) {
+        for (let x = 0; x < CANVAS_W; x += s) {
+          const idx = (y * CANVAS_W + x) * 4;
+          const r = px[idx] * 0.6 + (feedbackBuffer.pixels[idx] || 0) * 0.4;
+          const g = px[idx + 1] * 0.6 + (feedbackBuffer.pixels[idx + 1] || 0) * 0.4;
+          const b = px[idx + 2] * 0.6 + (feedbackBuffer.pixels[idx + 2] || 0) * 0.4;
+          const bright = (r + g + b) / 3;
+          const sz = p.map(bright, 0, 255, maxSz, minSz);
+          p.fill(r, g, b, 210); p.circle(x, y, p.max(sz, 0.3));
+        }
+      }
+      // draw current frame onto buffer for next iteration
+      const tmp = p.createImage(CANVAS_W, CANVAS_H);
+      tmp.loadPixels();
+      for (let i = 0; i < px.length; i += 4) {
+        tmp.pixels[i] = px[i]; tmp.pixels[i + 1] = px[i + 1]; tmp.pixels[i + 2] = px[i + 2]; tmp.pixels[i + 3] = 255;
+      }
+      tmp.updatePixels();
+      feedbackBuffer.image(tmp, 0, 0);
+    }
+
+    function renderBlockShift(px, step, minSz, maxSz) {
+      const cols = 16; const rows = 9;
+      const bw = p.floor(CANVAS_W / cols);
+      const bh = p.floor(CANVAS_H / rows);
+      blockShiftTimer++;
+      if (blockShiftTimer % 15 === 0 || blockShifts.length === 0) {
+        blockShifts = [];
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            blockShifts.push({ dx: p.floor(p.random(-bw * 0.6, bw * 0.6)), dy: p.floor(p.random(-bh * 0.6, bh * 0.6)) });
+          }
+        }
+      }
+      p.background(0);
+      const s = p.max(p.floor(step * 1.5), 2);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const si = r * cols + c;
+          const shift = blockShifts[si] || { dx: 0, dy: 0 };
+          const bx = c * bw, by = r * bh;
+          for (let y = by; y < by + bh; y += s) {
+            for (let x = bx; x < bx + bw; x += s) {
+              const vx = p.constrain(x + shift.dx, 0, CANVAS_W - 1);
+              const vy = p.constrain(y + shift.dy, 0, CANVAS_H - 1);
+              const idx = (vy * CANVAS_W + vx) * 4;
+              const rr = px[idx], gg = px[idx + 1], bb = px[idx + 2];
+              const sz = p.map((rr + gg + bb) / 3, 0, 255, maxSz * 0.8, minSz * 0.8);
+              p.noStroke(); p.fill(rr, gg, bb, 200);
+              p.circle(x, y, p.max(sz, 0.3));
+            }
+          }
+        }
+      }
+    }
+
+    /* ── Geometrico ───────────────────── */
+    function renderFisheye(px, step, minSz, maxSz) {
+      p.background(0); const s = p.max(step, 2);
+      const cx = CANVAS_W / 2, cy = CANVAS_H / 2, lensR = Math.min(cx, cy) * 1.2;
+      for (let y = 0; y < CANVAS_H; y += s) {
+        for (let x = 0; x < CANVAS_W; x += s) {
+          const dx = x - cx, dy = y - cy;
+          const r = Math.sqrt(dx * dx + dy * dy);
+          const factor = r / lensR;
+          const scale = 1 - factor * 0.4;
+          const sx = p.constrain(p.floor(cx + dx * p.max(scale, 0.3)), 0, CANVAS_W - 1);
+          const sy = p.constrain(p.floor(cy + dy * p.max(scale, 0.3)), 0, CANVAS_H - 1);
+          const idx = (sy * CANVAS_W + sx) * 4;
+          const rr = px[idx], gg = px[idx + 1], bb = px[idx + 2];
+          const sz = p.map((rr + gg + bb) / 3, 0, 255, maxSz, minSz);
+          p.noStroke(); p.fill(rr, gg, bb); p.circle(x, y, p.max(sz, 0.3));
+        }
+      }
+    }
+
+    function renderSwirl(px, step, minSz, maxSz) {
+      p.background(0); const s = p.max(step, 2);
+      const cx = CANVAS_W / 2, cy = CANVAS_H / 2, maxR = Math.min(cx, cy);
+      for (let y = 0; y < CANVAS_H; y += s) {
+        for (let x = 0; x < CANVAS_W; x += s) {
+          const dx = x - cx, dy = y - cy;
+          const r = Math.sqrt(dx * dx + dy * dy);
+          const angle = Math.atan2(dy, dx) + (1 - r / maxR) * 2.5;
+          const sx = p.constrain(p.floor(cx + r * Math.cos(angle)), 0, CANVAS_W - 1);
+          const sy = p.constrain(p.floor(cy + r * Math.sin(angle)), 0, CANVAS_H - 1);
+          const idx = (sy * CANVAS_W + sx) * 4;
+          const rr = px[idx], gg = px[idx + 1], bb = px[idx + 2];
+          const sz = p.map((rr + gg + bb) / 3, 0, 255, maxSz, minSz);
+          p.noStroke(); p.fill(rr, gg, bb); p.circle(x, y, p.max(sz, 0.3));
+        }
+      }
+    }
+
+    function renderRipple(px, step, minSz, maxSz) {
+      p.background(0); const s = p.max(step, 2);
+      const cx = CANVAS_W / 2, cy = CANVAS_H / 2;
+      for (let y = 0; y < CANVAS_H; y += s) {
+        for (let x = 0; x < CANVAS_W; x += s) {
+          const dx = x - cx, dy = y - cy;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          const wave = p.sin(dist * 0.03 - p.frameCount * 0.08) * 12;
+          const sx = p.constrain(p.floor(x + dx / (dist + 0.01) * wave), 0, CANVAS_W - 1);
+          const sy = p.constrain(p.floor(y + dy / (dist + 0.01) * wave), 0, CANVAS_H - 1);
+          const idx = (sy * CANVAS_W + sx) * 4;
+          const rr = px[idx], gg = px[idx + 1], bb = px[idx + 2];
+          const sz = p.map((rr + gg + bb) / 3, 0, 255, maxSz, minSz);
+          p.noStroke(); p.fill(rr, gg, bb); p.circle(x, y, p.max(sz, 0.3));
+        }
+      }
+    }
+
+    function renderPixelate(px, step, minSz, maxSz) {
+      const bs = p.max(p.floor(step * 4), 8);
+      p.background(0);
+      for (let y = 0; y < CANVAS_H; y += bs) {
+        for (let x = 0; x < CANVAS_W; x += bs) {
+          let sr = 0, sg = 0, sb = 0, count = 0;
+          for (let by = y; by < Math.min(y + bs, CANVAS_H); by += p.max(step, 2)) {
+            for (let bx = x; bx < Math.min(x + bs, CANVAS_W); bx += p.max(step, 2)) {
+              const idx = (by * CANVAS_W + bx) * 4;
+              sr += px[idx]; sg += px[idx + 1]; sb += px[idx + 2]; count++;
+            }
+          }
+          if (count > 0) {
+            sr /= count; sg /= count; sb /= count;
+            p.noStroke(); p.fill(sr, sg, sb);
+            p.rect(x, y, bs, bs);
+          }
+        }
+      }
+    }
+
+    function renderLenticular(px, step, minSz, maxSz) {
+      p.background(0); const s = p.max(step, 2);
+      for (let y = 0; y < CANVAS_H; y += s) {
+        const compress = p.map(p.sin(y * 0.02 + p.frameCount * 0.03), -1, 1, 0.3, 1);
+        for (let x = 0; x < CANVAS_W; x += s) {
+          const sx = p.constrain(p.floor(CANVAS_W / 2 + (x - CANVAS_W / 2) * compress), 0, CANVAS_W - 1);
+          const idx = (y * CANVAS_W + sx) * 4;
+          const rr = px[idx], gg = px[idx + 1], bb = px[idx + 2];
+          const sz = p.map((rr + gg + bb) / 3, 0, 255, maxSz, minSz);
+          p.noStroke(); p.fill(rr, gg, bb); p.circle(x, y, p.max(sz, 0.3));
+        }
+      }
+    }
+
+    /* ── Color / Proceso ──────────────── */
+    function renderHeatMap(px, step, minSz, maxSz) {
+      p.background('#0a0a15'); const s = p.max(step, 2);
+      for (let y = 0; y < CANVAS_H; y += s) {
+        for (let x = 0; x < CANVAS_W; x += s) {
+          const idx = (y * CANVAS_W + x) * 4;
+          const t = (px[idx] + px[idx + 1] + px[idx + 2]) / 3 / 255;
+          let rr, gg, bb;
+          if (t < 0.25) { rr = 0; gg = 0; bb = t * 4 * 255; }
+          else if (t < 0.5) { rr = 0; gg = (t - 0.25) * 4 * 255; bb = (0.5 - t) * 4 * 255; }
+          else if (t < 0.75) { rr = (t - 0.5) * 4 * 255; gg = (0.75 - t) * 4 * 255 + 180; bb = 0; }
+          else { rr = 255; gg = (1 - t) * 4 * 255; bb = 0; }
+          const sz = p.map(t, 0, 1, maxSz, minSz);
+          p.noStroke(); p.fill(Math.min(255, rr), Math.min(255, gg), Math.min(255, bb));
+          p.circle(x, y, p.max(sz, 0.3));
+        }
+      }
+    }
+
+    function renderPosterize(px, step, minSz, maxSz) {
+      p.background(0); const s = p.max(step, 2);
+      const levels = 4;
+      for (let y = 0; y < CANVAS_H; y += s) {
+        for (let x = 0; x < CANVAS_W; x += s) {
+          const idx = (y * CANVAS_W + x) * 4;
+          const r = p.floor(px[idx] / (255 / (levels - 1))) * (255 / (levels - 1));
+          const g = p.floor(px[idx + 1] / (255 / (levels - 1))) * (255 / (levels - 1));
+          const b = p.floor(px[idx + 2] / (255 / (levels - 1))) * (255 / (levels - 1));
+          const sz = p.map((r + g + b) / 3, 0, 255, maxSz, minSz);
+          p.noStroke(); p.fill(r, g, b); p.circle(x, y, p.max(sz, 0.3));
+        }
+      }
+    }
+
+    function renderSolarize(px, step, minSz, maxSz) {
+      p.background(0); const s = p.max(step, 2); const thresh = 128;
+      for (let y = 0; y < CANVAS_H; y += s) {
+        for (let x = 0; x < CANVAS_W; x += s) {
+          const idx = (y * CANVAS_W + x) * 4;
+          let r = px[idx], g = px[idx + 1], b = px[idx + 2];
+          if (r > thresh) r = 255 - r; if (g > thresh) g = 255 - g; if (b > thresh) b = 255 - b;
+          const sz = p.map((r + g + b) / 3, 0, 255, maxSz, minSz);
+          p.noStroke(); p.fill(r, g, b); p.circle(x, y, p.max(sz, 0.3));
+        }
+      }
+    }
+
+    function renderEmboss(px, step, minSz, maxSz) {
+      p.background(128); const s = p.max(step, 2);
+      for (let y = 1; y < CANVAS_H - 1; y += s) {
+        for (let x = 1; x < CANVAS_W - 1; x += s) {
+          const bTL = ((px[((y - 1) * CANVAS_W + (x - 1)) * 4] + px[((y - 1) * CANVAS_W + (x - 1)) * 4 + 1] + px[((y - 1) * CANVAS_W + (x - 1)) * 4 + 2]) / 3);
+          const bBR = ((px[((y + 1) * CANVAS_W + (x + 1)) * 4] + px[((y + 1) * CANVAS_W + (x + 1)) * 4 + 1] + px[((y + 1) * CANVAS_W + (x + 1)) * 4 + 2]) / 3);
+          const val = p.constrain(128 + (bTL - bBR), 0, 255);
+          const sz = p.map(val, 0, 255, maxSz * 0.6, minSz * 0.6);
+          p.noStroke(); p.fill(val);
+          p.circle(x, y, p.max(sz * 0.8, 0.3));
+        }
+      }
+    }
+
+    function renderDotMatrix(px, step, minSz, maxSz) {
+      p.background(255); const s = p.max(step, 2);
+      for (let y = 0; y < CANVAS_H; y += s) {
+        for (let x = 0; x < CANVAS_W; x += s) {
+          const idx = (y * CANVAS_W + x) * 4;
+          const bright = (px[idx] + px[idx + 1] + px[idx + 2]) / 3;
+          const sz = p.map(bright, 0, 255, minSz, maxSz);
+          p.fill(0); p.noStroke();
+          p.circle(x, y, p.max(sz, 0.2));
+        }
+      }
+    }
+
+    /* ── Temporal ─────────────────────── */
+    function renderChannelDelay(px, step, minSz, maxSz) {
+      p.background(0); const s = p.max(step, 2);
+      const srcR = px;
+      const srcG = frameHistory[Math.max(0, frameHistory.length - 4)] || px;
+      const srcB = frameHistory[Math.max(0, frameHistory.length - 8)] || px;
+      for (let y = 0; y < CANVAS_H; y += s) {
+        for (let x = 0; x < CANVAS_W; x += s) {
+          const idx = (y * CANVAS_W + x) * 4;
+          const r = srcR[idx] || 0, g = srcG[idx + 1] || 0, b = srcB[idx + 2] || 0;
+          const sz = p.map((r + g + b) / 3, 0, 255, maxSz, minSz);
+          p.noStroke(); p.fill(r, g, b); p.circle(x, y, p.max(sz, 0.3));
+        }
+      }
+    }
+
+    function renderDisplacement(px, step, minSz, maxSz) {
+      p.background(0); const s = p.max(step, 2);
+      for (let y = 0; y < CANVAS_H; y += s) {
+        for (let x = 0; x < CANVAS_W; x += s) {
+          const idx = (y * CANVAS_W + x) * 4;
+          const bright = (px[idx] + px[idx + 1] + px[idx + 2]) / 3;
+          const offset = p.floor(p.map(bright, 0, 255, 20, 0));
+          const sx = p.constrain(x + offset, 0, CANVAS_W - 1);
+          const sidx = (y * CANVAS_W + sx) * 4;
+          const rr = px[sidx] || 0, gg = px[sidx + 1] || 0, bb = px[sidx + 2] || 0;
+          const sz = p.map((rr + gg + bb) / 3, 0, 255, maxSz, minSz);
+          p.noStroke(); p.fill(rr, gg, bb);
+          p.circle(x, y, p.max(sz, 0.3));
+        }
+      }
+    }
+
     const renderers = {
       clasico: renderClasico,
       organico: renderOrganico,
@@ -1512,7 +1937,28 @@
       edge_detect: renderEdgeDetect,
       motion_trails: renderMotionTrails,
       flow_field: renderFlowField,
-      paint_drip: renderPaintDrip
+      paint_drip: renderPaintDrip,
+      motion_map: renderMotionMap,
+      afterimage: renderAfterimage,
+      time_slit: renderTimeSlit,
+      strobe_freeze: renderStrobeFreeze,
+      chromatic_fringe: renderChromaticFringe,
+      pixel_stretch: renderPixelStretch,
+      wave_warp: renderWaveWarp,
+      block_shift: renderBlockShift,
+      feedback: renderFeedback,
+      fisheye: renderFisheye,
+      swirl: renderSwirl,
+      ripple: renderRipple,
+      pixelate: renderPixelate,
+      lenticular: renderLenticular,
+      heat_map: renderHeatMap,
+      posterize: renderPosterize,
+      solarize: renderSolarize,
+      emboss: renderEmboss,
+      dot_matrix: renderDotMatrix,
+      channel_delay: renderChannelDelay,
+      displacement: renderDisplacement
     };
 
     /* ── Setup ────────────────────────── */
@@ -1564,6 +2010,9 @@
       nativeCtx.drawImage(videoEl, 0, 0, CANVAS_W, CANVAS_H);
       const pxData = nativeCtx.getImageData(0, 0, CANVAS_W, CANVAS_H).data;
 
+      frameHistory.push(new Uint8ClampedArray(pxData));
+      if (frameHistory.length > 10) frameHistory.shift();
+
       const step = p.max(p.floor(cfg.density), 2);
       const minSz = cfg.minSize * (cfg.intensity / 70);
       const maxSz = cfg.maxSize * (cfg.intensity / 70);
@@ -1592,6 +2041,13 @@
       particles = [];
       flowParticles = [];
       voronoiSeeds = [];
+      frameHistory = [];
+      timeSlitHistory = [];
+      blockShifts = [];
+      strobeFrozenPx = null;
+      strobeTimer = 0;
+      blockShiftTimer = 0;
+      feedbackBuffer = null;
     };
   };
 
