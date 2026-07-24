@@ -1,3 +1,5 @@
+<img width="1395" height="1254" alt="free animation glitch" src="https://github.com/user-attachments/assets/1b72ac11-987d-4bde-8aef-4cbdab7ceb43" />
+
 # Free Animation Glitch
 
 **37 modos de distorsion visual en tiempo real.** Herramienta gratuita del ecosistema [Free Animation Power](https://freeanimationpower.org).
