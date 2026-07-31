@@ -740,7 +740,10 @@
   videoEl.addEventListener('suspend', () => {}); // fired when enough data loaded, normal
   videoEl.addEventListener('ended', () => {
     if (cfg.loop) {
-      videoEl.play().catch(() => {});
+      videoEl.currentTime = 0;
+      videoEl.play().catch(() => {
+        setTimeout(() => videoEl.play().catch(() => {}), 150);
+      });
     } else {
       hasVideo = false;
       videoReady = false;
@@ -822,7 +825,6 @@
     videoEl.loop = cfg.loop;
     videoEl.muted = true;
     videoEl.src = currentBlobUrl;
-    videoEl.load();
     videoEl.play().then(() => {
       hideStatus();
       hasVideo = true;
@@ -2001,6 +2003,10 @@
       }
 
       videoEl.loop = cfg.loop;
+      if (cfg.loop && videoEl.ended) {
+        videoEl.currentTime = 0;
+        videoEl.play().catch(() => {});
+      }
       if (cfg.loop && videoEl.paused && videoEl.readyState >= 2) {
         videoEl.play().catch(() => {});
       }
