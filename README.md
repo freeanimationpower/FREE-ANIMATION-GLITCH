@@ -4,6 +4,8 @@
 
 **37 modos de distorsion visual en tiempo real.** Herramienta gratuita del ecosistema [Free Animation Power](https://freeanimationpower.org).
 
+> **Accede directamente**: [freeanimationpower.org/tools/glitch/](https://freeanimationpower.org/tools/glitch/) — Usa Free Animation Glitch sin instalar nada.
+
 Arrastra un video o activa tu camara web y mira como los pixeles se transforman con efectos de puntillismo, glitch, datamosh, CRT, Voronoi, fisheye, heat map y mas.
 
 ---
