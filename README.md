@@ -128,6 +128,12 @@ Arrastra un video o activa tu camara web y mira como los pixeles se transforman 
 
 ---
 
+## Documentacion Tecnica
+
+- [Informe Tecnico Free Animation Glitch](informes_pdf/05_Free_Animation_Glitch.pdf) — Documento completo de arquitectura, 37 modos de distorsion visual, stack tecnologico y especificaciones tecnicas.
+
+---
+
 ## Licencia
 
 Gratuito. Parte del ecosistema [Free Animation Power](https://freeanimationpower.org).
