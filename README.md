@@ -1,6 +1,24 @@
 <img width="1395" height="1254" alt="free animation glitch" src="https://github.com/user-attachments/assets/1b72ac11-987d-4bde-8aef-4cbdab7ceb43" />
 
 # Free Animation Glitch
+<p align="center">
+  <a href="https://freeanimationpower.org"><img src="https://img.shields.io/badge/Web_Hub-freeanimationpower.org-ffdc00?style=for-the-badge" alt="Web Hub"></a>
+  <a href="https://www.youtube.com/@freeanimationpower"><img src="https://img.shields.io/badge/YouTube-@freeanimationpower-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="YouTube"></a>
+  <a href="https://github.com/freeanimationpower"><img src="https://img.shields.io/badge/GitHub-freeanimationpower-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshot.png" alt="Free Animation Glitch — 37 modos de distorsión visual en tiempo real" width="860">
+</p>
+
+## 🎬 Videos
+
+📺 Canal oficial: [@freeanimationpower](https://www.youtube.com/@freeanimationpower)
+
+| Vídeo | Título |
+|---|---|
+| <a href="https://youtu.be/6wlgws6HbXg"><img src="https://i.ytimg.com/vi/6wlgws6HbXg/hqdefault.jpg" width="240"></a> | [Guía completa de los 37 efectos: qué hace cada uno y cuándo usarlo](https://youtu.be/6wlgws6HbXg) |
+| <a href="https://youtu.be/VmLVMDmjJvY"><img src="https://i.ytimg.com/vi/VmLVMDmjJvY/hqdefault.jpg" width="240"></a> | [Los 37 efectos en una pasada rápida](https://youtu.be/VmLVMDmjJvY) |
 
 **37 modos de distorsion visual en tiempo real.** Herramienta gratuita del ecosistema [Free Animation Power](https://freeanimationpower.org).
 
