@@ -43,28 +43,18 @@ Arrastra un video o activa tu camara web y mira como los pixeles se transforman 
 
 ```mermaid
 flowchart LR
-%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#ffdc00', 'primaryBorderColor': '#1a1a1a', 'primaryTextColor': '#1a1a1a', 'lineColor': '#ff4200', 'fontFamily': 'Segoe UI'}}}%%
     classDef ui fill:#ffdc00,stroke:#1a1a1a,color:#1a1a1a,stroke-width:2px;
     classDef engine fill:#ff4200,stroke:#1a1a1a,color:#ffffff,stroke-width:2px;
     classDef data fill:#1a1a1a,stroke:#ff4200,color:#ffffff,stroke-width:2px;
-    classDef ext fill:#ffffff,stroke:#1a1a1a,color:#1a1a1a,stroke-width:2px,stroke-dasharray:6 3;
-        SRC["🎥 Fuente<br/>video arrastrado o cámara"] --> FR["🖼️ Frame en tiempo real"]
-        FR --> FX["⚡ Cadena de efectos<br/>37 modos en 7 grupos"]
-        subgraph GRUPOS["Grupos de distorsión"]
-            direction TB
-            G1["Puntillismo · 5"]
-            G2["Glitch / Digital · 8"]
-            G3["Geométrico · 8"]
-            G4["Procesado · 4"]
-            G5["Motion / Time · 5"]
-            G6["Color / Proceso · 3"]
-            G7["Temporal · 2 + Orgánico · 2"]
-        end
-        FX --> GRUPOS --> PREV["👁️ Preview 60 fps<br/>ajustes en vivo: estilo · densidad · tamaño"]
-        PREV --> OUT["💾 Exportación<br/>WebM / MP4 con el efecto aplicado"]
+    classDef ext fill:#ffffff,stroke:#1a1a1a,color:#1a1a1a,stroke-width:2px;
+        SRC["Fuente<br/>video arrastrado o camara"] --> FR["Frame en tiempo real"]
+        FR --> FX["Cadena de efectos<br/>37 modos en 7 grupos"]
+        FX --> GR["Puntillismo · 5<br/>Glitch / Digital · 8<br/>Geometrico · 8<br/>Procesado · 4<br/>Motion / Time · 5<br/>Color / Proceso · 3<br/>Temporal · 2 + Organico · 2"]
+        GR --> PREV["Preview 60 fps<br/>ajustes en vivo: estilo · densidad · tamano"]
+        PREV --> OUT["Exportacion<br/>WebM / MP4 con el efecto aplicado"]
         class SRC,PREV ui
         class FR,FX engine
-        class G1,G2,G3,G4,G5,G6,G7 data
+        class GR data
         class OUT ext
 ```
 
